@@ -77,7 +77,7 @@ const TRANSLATIONS = {
     approachStatus: "Approach run: press SPACE at the right moment to take off.", flightStatus: "In the air: use A/D to adjust ski angle.",
     cleanLanding: "Clean landing...", lostBalance: "Lost balance...", runoutStatus: "Run-out: use A/D, hold SPACE to lift the skier.",
     judges: "Judges: {marks}. Discarded high {high}, low {low}. Style {style} + distance bonus {bonus}.",
-    competitorName: "Competitor {number} name", competitorCountry: "Competitor {number} country", player: "Player", jumperName: "Jumper {number}",
+    competitorName: "Competitor {number} name", competitorCountry: "Competitor {number} country", competitorHuman: "Competitor {number} human-controlled", human: "Human", player: "Player", playerName: "Player {number}", jumperName: "Jumper {number}",
     roundPrepare: "Round {round}: {name}, prepare to jump.", roundComplete: "Round {round} complete. Standings determine reverse jump order.",
     roundCompleteStatus: "Round complete. Select Next round when ready.", competitionComplete: "Competition complete.",
     competitionCompleteStatus: "Competition complete. Select Practice or start a new competition.", roundOf: "Round {round} of {rounds}",
@@ -113,7 +113,7 @@ const TRANSLATIONS = {
     approachStatus: "Vauhti: ponnista painamalla välilyöntiä oikealla hetkellä.", flightStatus: "Ilmassa: säädä suksien kulmaa A/D-näppäimillä.",
     cleanLanding: "Puhdas alastulo...", lostBalance: "Tasapaino petti...", runoutStatus: "Loppuliuku: käytä A/D-näppäimiä, pidä välilyöntiä painettuna nostaaksesi hyppääjää.",
     judges: "Tuomarit: {marks}. Hylätty korkein {high}, matalin {low}. Tyyli {style} + pituuslisä {bonus}.",
-    competitorName: "Kilpailijan {number} nimi", competitorCountry: "Kilpailijan {number} maa", player: "Pelaaja", jumperName: "Hyppääjä {number}",
+    competitorName: "Kilpailijan {number} nimi", competitorCountry: "Kilpailijan {number} maa", competitorHuman: "Kilpailija {number} on ihmispelaaja", human: "Ihminen", player: "Pelaaja", playerName: "Pelaaja {number}", jumperName: "Hyppääjä {number}",
     roundPrepare: "Kierros {round}: {name}, valmistaudu hyppyyn.", roundComplete: "Kierros {round} päättyi. Tulokset määräävät käänteisen hyppyjärjestyksen.",
     roundCompleteStatus: "Kierros päättyi. Valitse Seuraava kierros, kun olet valmis.", competitionComplete: "Kilpailu päättyi.",
     competitionCompleteStatus: "Kilpailu päättyi. Valitse Harjoitus tai aloita uusi kilpailu.", roundOf: "Kierros {round}/{rounds}",
@@ -331,6 +331,7 @@ let latestJumpDistance = null;
 let competitionTotalBeforeJump = null;
 let competitionPreviousDistance = null;
 let currentCountryIndex = 0;
+let currentJumperIndex = 0; // index into competition.competitors of whoever is at the controls
 
 const input = { jump: false, raise: false, lower: false };
 const COUNTRIES = ["Finland", "Austria", "Norway", "DDR", "Canada"].map((country) => t(country));
@@ -398,7 +399,7 @@ function updateHint() {
   }
 
   if (gameMode === "competition" && phase === "ready" && competition) {
-    hintEl.textContent = t("hintPlayer", { name: competition.competitors[0].name });
+    hintEl.textContent = t("hintPlayer", { name: competition.competitors[currentJumperIndex].name });
     return;
   }
 
@@ -425,6 +426,8 @@ function updateHint() {
     hintEl.textContent = t("hintClean");
   } else if (phase === "runout") {
     hintEl.textContent = t("hintRunout");
+  } else if (phase === "result") {
+    // Between-jumps pause (competition): leave the last hint visible.
   } else {
     hintEl.textContent = t("hintFall");
   }
@@ -436,7 +439,7 @@ function stanceAngle(stance) {
 
 function onJumpKey() {
   if (phase === "ready") {
-    if (gameMode === "competition" && (!competition || competition.awaitingNext || competition.order[competition.turn] !== 0)) {
+    if (gameMode === "competition" && (!competition || competition.awaitingNext)) {
       return;
     }
     startApproach();
@@ -764,9 +767,11 @@ function createCompetitorInputs() {
   for (let index = 0; index < count; index++) {
     const row = document.createElement("div");
     row.className = "competitorInput";
+    const isHuman = index === 0;
+    const defaultName = (human) => (human ? t("playerName", { number: index + 1 }) : t("jumperName", { number: index + 1 }));
     const name = document.createElement("input");
     name.className = "competitorName";
-    name.value = index === 0 ? t("player") : t("jumperName", { number: index + 1 });
+    name.value = defaultName(isHuman);
     name.maxLength = 15;
     name.setAttribute("aria-label", t("competitorName", { number: index + 1 }));
     const country = document.createElement("select");
@@ -779,7 +784,21 @@ function createCompetitorInputs() {
       if (countryName === COUNTRIES[index % COUNTRIES.length]) option.selected = true;
       country.append(option);
     }
-    row.append(name, country);
+    const humanLabel = document.createElement("label");
+    humanLabel.className = "competitorHumanLabel";
+    const human = document.createElement("input");
+    human.type = "checkbox";
+    human.className = "competitorHuman";
+    human.checked = isHuman;
+    human.setAttribute("aria-label", t("competitorHuman", { number: index + 1 }));
+    human.addEventListener("change", () => {
+      // Only replace an untouched default name, never a custom one.
+      if (name.value.trim() === defaultName(!human.checked)) {
+        name.value = defaultName(human.checked);
+      }
+    });
+    humanLabel.append(human, document.createTextNode(t("human")));
+    row.append(name, country, humanLabel);
     competitorInputsEl.append(row);
   }
 }
@@ -809,6 +828,8 @@ function renderCompetition() {
   });
 }
 
+// AI-controlled entrants (not present in the original) jump automatically
+// with a deterministic result so human players always have something to beat.
 function aiJump(competitorIndex) {
   const seed = (competition.round * 37 + competitorIndex * 53) % 100;
   const distance = 62 + (seed % 31) + (seed % 2) * 0.5;
@@ -823,17 +844,18 @@ function recordCompetitionJump(competitorIndex, result) {
   competitor.total += result.points;
 }
 
-function prepareCompetitionPlayer() {
+function prepareCurrentJumper() {
   resetToReady();
-  const player = competition.competitors[0];
-  currentCountryIndex = player.countryIndex;
+  currentJumperIndex = competition.order[competition.turn];
+  const jumper = competition.competitors[currentJumperIndex];
+  currentCountryIndex = jumper.countryIndex;
   // BASIC line 1190: the previous total and this jumper's last distance are
   // only shown from round 2 onward ("IF KI > 1").
-  competitionTotalBeforeJump = competition.round > 1 ? player.total : null;
-  competitionPreviousDistance = competition.round > 1 ? player.jumps.at(-1)?.distance ?? null : null;
+  competitionTotalBeforeJump = competition.round > 1 ? jumper.total : null;
+  competitionPreviousDistance = competition.round > 1 ? jumper.jumps.at(-1)?.distance ?? null : null;
   latestJudgeScore = null;
   latestJumpDistance = null;
-  statusEl.textContent = t("roundPrepare", { round: competition.round, name: player.name });
+  statusEl.textContent = t("roundPrepare", { round: competition.round, name: jumper.name });
   updateHint();
 }
 
@@ -852,11 +874,13 @@ function completeCompetitionRound() {
   updateHint();
 }
 
-function simulateAiUntilPlayer() {
+// BASIC lines 720/740: every human entrant takes a real GOSUB 20 turn in
+// sequence on the shared controls (hot-seat); AI entrants jump instantly.
+function advanceCompetitionTurn() {
   while (competition.turn < competition.order.length) {
     const competitorIndex = competition.order[competition.turn];
-    if (competitorIndex === 0) {
-      prepareCompetitionPlayer();
+    if (competition.competitors[competitorIndex].human) {
+      prepareCurrentJumper();
       return;
     }
     recordCompetitionJump(competitorIndex, aiJump(competitorIndex));
@@ -874,19 +898,19 @@ function beginCompetitionRound() {
   competition.turn = 0;
   nextRoundButton.hidden = true;
   competitionMessageEl.textContent = t("roundOf", { round: competition.round, rounds: competition.rounds });
-  simulateAiUntilPlayer();
+  advanceCompetitionTurn();
   renderCompetition();
 }
 
-function completeCompetitionPlayerJump(distance, score) {
-  if (competition.awaitingNext || competition.order[competition.turn] !== 0) return;
-  recordCompetitionJump(0, { distance, points: score.total });
+function completeCurrentJumperJump(distance, score) {
+  if (!competition || competition.awaitingNext) return;
+  recordCompetitionJump(currentJumperIndex, { distance, points: score.total });
   competition.turn += 1;
   renderCompetition();
   // BASIC lines 720/740: FOR R=1 TO 3000:NEXT R pauses so the judge marks
   // and total stay readable before advancing to the next jumper or round.
   setTimeout(() => {
-    simulateAiUntilPlayer();
+    advanceCompetitionTurn();
     renderCompetition();
   }, RESULTS_DELAY_MS);
 }
@@ -894,6 +918,7 @@ function completeCompetitionPlayerJump(distance, score) {
 function startCompetition() {
   const names = [...competitorInputsEl.querySelectorAll(".competitorName")];
   const countries = [...competitorInputsEl.querySelectorAll(".competitorCountry")];
+  const humans = [...competitorInputsEl.querySelectorAll(".competitorHuman")];
   competition = {
     round: 1,
     rounds: Math.max(1, Math.min(6, Number(roundCountEl.value) || 1)),
@@ -901,6 +926,7 @@ function startCompetition() {
       name: name.value.trim() || t("jumperName", { number: index + 1 }),
       country: countries[index].value,
       countryIndex: COUNTRIES.indexOf(countries[index].value),
+      human: humans[index].checked,
       total: 0,
       jumps: [],
     })),
@@ -921,7 +947,7 @@ function finishJump() {
   latestJumpDistance = distance;
   const points = score.total;
   const hallMode = gameMode;
-  const jumperName = hallMode === "competition" ? competition?.competitors[0].name ?? t("player") : t("player");
+  const jumperName = hallMode === "competition" ? competition?.competitors[currentJumperIndex]?.name ?? t("player") : t("player");
 
   if (distance > bestDistance) {
     bestDistance = distance;
@@ -936,10 +962,13 @@ function finishJump() {
   renderJudgeScores(score);
   recordHallOfFame(hallMode, jumperName, distance);
 
-  resetToReady();
   if (gameMode === "competition" && competition) {
-    completeCompetitionPlayerJump(distance, score);
+    // Keep the skier at its landed/runout position during the pause;
+    // prepareCurrentJumper() resets it once the next turn begins.
+    phase = "result";
+    completeCurrentJumperJump(distance, score);
   } else {
+    resetToReady();
     statusEl.textContent = t("readyStatus");
     updateHint();
   }
@@ -949,6 +978,7 @@ practiceButton.addEventListener("click", () => {
   gameMode = "practice";
   competition = null;
   currentCountryIndex = 0;
+  currentJumperIndex = 0;
   competitionTotalBeforeJump = null;
   competitionPreviousDistance = null;
   competitionSetup.hidden = true;
@@ -1075,7 +1105,7 @@ function drawHill() {
       ctx.fillText(competitionTotalBeforeJump.toFixed(1), 60 * SCALE, 39 * SCALE);
     }
     if (latestJudgeScore) {
-      ctx.fillText(competition.competitors[0].total.toFixed(1), 180 * SCALE, 39 * SCALE);
+      ctx.fillText(competition.competitors[currentJumperIndex].total.toFixed(1), 180 * SCALE, 39 * SCALE);
     }
 
     // BASIC line 1190: name/country box; line 1000 adds the rank once the
@@ -1084,13 +1114,13 @@ function drawHill() {
     ctx.fillRect(0, 170 * SCALE, 158 * SCALE, 20 * SCALE);
     ctx.fillStyle = "#000";
     ctx.font = `bold ${SCALE * 5}px monospace`;
-    ctx.fillText(competition.competitors[0].name, 10 * SCALE, 178 * SCALE);
-    ctx.fillText(competition.competitors[0].country, 10 * SCALE, 189 * SCALE);
+    ctx.fillText(competition.competitors[currentJumperIndex].name, 10 * SCALE, 178 * SCALE);
+    ctx.fillText(competition.competitors[currentJumperIndex].country, 10 * SCALE, 189 * SCALE);
     if (competitionPreviousDistance !== null) {
       ctx.fillText(`${competitionPreviousDistance.toFixed(1)}m`, 100 * SCALE, 189 * SCALE);
     }
     if (latestJudgeScore) {
-      const rank = 1 + competition.competitors.filter((c) => c.total > competition.competitors[0].total).length;
+      const rank = 1 + competition.competitors.filter((c) => c.total > competition.competitors[currentJumperIndex].total).length;
       ctx.fillText(`(${rank})`, 130 * SCALE, 178 * SCALE);
     }
   }

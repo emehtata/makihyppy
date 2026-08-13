@@ -139,8 +139,16 @@ button {
 
 .competitorInput {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.7fr);
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.7fr) auto;
+  align-items: center;
   gap: 0.4rem;
+}
+
+.competitorHumanLabel {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
 }
 
 button {

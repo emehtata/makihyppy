@@ -59,5 +59,5 @@ test("starts a competition and shows configured entrants", async ({ page }) => {
   await page.getByRole("button", { name: "Start competition" }).click();
   await expect(page.getByRole("region", { name: "Competition standings" })).toBeVisible();
   await expect(page.locator("#scoreboardBody tr")).toHaveCount(2);
-  await expect(page.locator("#status")).toHaveText(/Round 1: Player, prepare to jump/);
+  await expect(page.locator("#status")).toHaveText(/Round 1: Player 1, prepare to jump/);
 });
