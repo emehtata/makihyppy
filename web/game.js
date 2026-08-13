@@ -281,7 +281,8 @@ function buildFlightTable() {
 const M = buildHillProfile();
 const P = buildFlightTable();
 const JUDGE_COUNTRY_CODES = ["FIN", "AUT", "NOR", "DDR", "CAN"];
-const COUNTRY_SKI_COLORS = ["#1e3a8a", "#db6559", "#65a9e8", "#ccc35e", "#dc526d"];
+// Line 1200's V index into the MSX/TMS9918 palette: FIN=4, AUT=8, NOR=6, DDR=10, CAN=12.
+const COUNTRY_SKI_COLORS = ["#1e3a8a", "#db6559", "#b95e51", "#ccc35e", "#3aa241"];
 
 function clampIndex(v, lo, hi) {
   return Math.max(lo, Math.min(hi, Math.round(v)));
@@ -985,26 +986,14 @@ createCompetitorInputs();
 // ---------------------------------------------------------------------------
 
 function drawHill() {
-  ctx.fillStyle = "#bfe3ff";
+  // BASIC line 930: COLOR 1,15 then CLS - black foreground on a white screen.
+  ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   // --- Ground / hill surface (lines 960-970) -------------------------------
-  // The real hill surface only starts at x=71 (the takeoff table); under the
-  // inrun tower (x=0..70) the ground is just a flat baseline at y=90
-  // ("LINE(0,90)-(70,90),7"). M(x) for x=0..70 is the elevated ramp track,
-  // not the ground, so it must not be used for the ground fill/outline here.
-  ctx.fillStyle = "#d9d4c4";
-  ctx.beginPath();
-  ctx.moveTo(0, canvas.height);
-  ctx.lineTo(0, 90 * SCALE);
-  ctx.lineTo(70 * SCALE, 90 * SCALE);
-  for (let px = 71; px <= 200; px++) ctx.lineTo(px * SCALE, M[px] * SCALE);
-  ctx.lineTo(255 * SCALE, 180 * SCALE);
-  ctx.lineTo(255 * SCALE, canvas.height);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = "#5b5347";
+  // Line 960 only traces a cyan (palette 7) outline over the white
+  // background; the original never fills the ground with a solid color.
+  ctx.strokeStyle = "#65dbef";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, 90 * SCALE);
@@ -1015,8 +1004,9 @@ function drawHill() {
 
   // --- Inrun ramp + takeoff tower (lines 930-940) --------------------------
   // The ramp the skier actually runs down is a separate, elevated track
-  // above the ground line, carried by a few support pillars.
-  ctx.strokeStyle = "#1b1b1b";
+  // above the ground line, carried by a few support pillars, all in the
+  // active foreground color (palette 1, black).
+  ctx.strokeStyle = "#000";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(0, M[0] * SCALE);
@@ -1024,7 +1014,7 @@ function drawHill() {
   ctx.lineTo(70 * SCALE, 90 * SCALE);
   ctx.stroke();
 
-  ctx.fillStyle = "#1b1b1b";
+  ctx.fillStyle = "#000";
   const pillars = [
     [0, 18, 5, 90],
     [17, 18, 20, 90],
@@ -1035,8 +1025,9 @@ function drawHill() {
     ctx.fillRect(x1 * SCALE, y1 * SCALE, (x2 - x1) * SCALE, (y2 - y1) * SCALE);
   }
 
-  // Distance markers (line 950).
-  ctx.strokeStyle = "#333";
+  // Distance markers (line 950): tick lines are cyan (palette 7), the
+  // "80"/"100"/"120" labels use the active black foreground.
+  ctx.strokeStyle = "#65dbef";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(155 * SCALE, 169 * SCALE);
@@ -1047,7 +1038,7 @@ function drawHill() {
   ctx.lineTo(132 * SCALE, 141 * SCALE);
   ctx.stroke();
 
-  ctx.fillStyle = "#333";
+  ctx.fillStyle = "#000";
   ctx.font = `bold ${SCALE * 5}px monospace`;
   ctx.fillText("120m", 164 * SCALE, 172 * SCALE);
   ctx.fillText("100m", 148 * SCALE, 159 * SCALE);
@@ -1055,7 +1046,7 @@ function drawHill() {
 
   // BASIC lines 470, 590-600, and 970: draw text strips last so terrain
   // rendering cannot cover their white backgrounds.
-  ctx.fillStyle = "#111";
+  ctx.fillStyle = "#000";
   ctx.font = `bold ${SCALE * 5}px monospace`;
   JUDGE_COUNTRY_CODES.forEach((country, index) => {
     ctx.fillText(country, (65 + index * 35) * SCALE, 17 * SCALE);
@@ -1069,7 +1060,7 @@ function drawHill() {
   if (latestJudgeScore) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(50 * SCALE, 22 * SCALE, 205 * SCALE, 8 * SCALE);
-    ctx.fillStyle = "#111";
+    ctx.fillStyle = "#000";
     latestJudgeScore.marks.forEach((mark, index) => {
       ctx.fillText(mark.toFixed(1), (59 + index * 35) * SCALE, 29 * SCALE);
     });
@@ -1078,7 +1069,7 @@ function drawHill() {
   if (gameMode === "competition") {
     // BASIC line 1190 shows the old total at x=60; line 990 writes the
     // updated total at x=180 after the jump has been scored.
-    ctx.fillStyle = "#111";
+    ctx.fillStyle = "#000";
     ctx.font = `bold ${SCALE * 6}px monospace`;
     if (competitionTotalBeforeJump !== null) {
       ctx.fillText(competitionTotalBeforeJump.toFixed(1), 60 * SCALE, 39 * SCALE);
@@ -1091,7 +1082,7 @@ function drawHill() {
     // jump is scored.
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 170 * SCALE, 158 * SCALE, 20 * SCALE);
-    ctx.fillStyle = "#111";
+    ctx.fillStyle = "#000";
     ctx.font = `bold ${SCALE * 5}px monospace`;
     ctx.fillText(competition.competitors[0].name, 10 * SCALE, 178 * SCALE);
     ctx.fillText(competition.competitors[0].country, 10 * SCALE, 189 * SCALE);
@@ -1107,7 +1098,7 @@ function drawHill() {
   if (latestJumpDistance !== null) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(150 * SCALE, 183 * SCALE, 105 * SCALE, 9 * SCALE);
-    ctx.fillStyle = "#111";
+    ctx.fillStyle = "#000";
     ctx.font = `bold ${SCALE * 6}px monospace`;
     ctx.fillText(`${latestJumpDistance.toFixed(1)}m`, 154 * SCALE, 190 * SCALE);
   }
@@ -1134,10 +1125,11 @@ function drawSkier() {
 
 // BASIC lines 1010-1090: a full CLS results screen shown between rounds.
 function drawCompetitionResults() {
-  ctx.fillStyle = "#050514";
+  // BASIC line 1020: CLS:COLOR 4,1 - dark blue (palette 4) on black.
+  ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = "#7c8cff";
+  ctx.fillStyle = "#5955e0";
   ctx.font = `bold ${SCALE * 6}px monospace`;
   ctx.fillText(t("resultsTitle", { round: competition.round }), 10 * SCALE, 15 * SCALE);
 
