@@ -31,6 +31,25 @@ The browser game controls are:
 - `Space`: begin the approach and take off near the end of the ramp.
 - `A` / `D`: adjust ski angle during flight.
 
+## Theoretical maximum jump distance
+
+The hill (`M`) and flight (`P`) tables are fixed data taken directly from the
+BASIC `DATA` statements, so the maximum possible distance is fully
+determined. Simulating the exact touchdown physics from `computeDistance()`
+(line 460) gives a hard ceiling of **126.0 m**, reached with:
+
+- A perfect takeoff, `H = 65` (dead center of the `62 < H < 68` window), so
+  no timing penalty is added to `K`.
+- Holding stance 3 (the only stance with zero per-frame `K` cost) for the
+  entire flight.
+- Switching to stance 2 on the very last frame that would otherwise trigger
+  a stance-3 crash, turning what would be a fall into a clean landing
+  without shortening the flight.
+
+Letting the same flight end in a crash instead (same airborne time, but with
+the `-15` penalty from line 450) tops out at 108.5 m, and no reachable
+two-stage stance switch (landing in stance 1) beats 126.0 m either.
+
 ## Tests
 
 Run the standard-library unit tests with:

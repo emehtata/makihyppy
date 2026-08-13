@@ -66,6 +66,7 @@ const TRANSLATIONS = {
     ready: "ready", safe: "safe", fall: "fall",
     hintComplete: "Hint: competition complete. Review the final standings.",
     hintNextRound: "Hint: review the standings, then start the next round.",
+    resultsTitle: "Results after round {round}", resultsContinue: "Press 1 or Next round to continue",
     hintPlayer: "{name}: press SPACE to start your jump.", hintReady: "Hint: press SPACE to begin the approach.",
     hintWait: "Hint: wait until the skier reaches the end of the ramp, then press SPACE.",
     hintTakeoff: "Hint: press SPACE now for the best takeoff.", hintMissed: "Hint: takeoff window missed; ride out this attempt.",
@@ -101,6 +102,7 @@ const TRANSLATIONS = {
     ready: "valmis", safe: "turvallinen", fall: "kaatuminen",
     hintComplete: "Vihje: kilpailu on päättynyt. Tarkista lopputulokset.",
     hintNextRound: "Vihje: tarkista tulokset ja aloita sitten seuraava kierros.",
+    resultsTitle: "Tulokset {round}. kierroksen jälkeen", resultsContinue: "Paina 1 tai Seuraava kierros jatkaaksesi",
     hintPlayer: "{name}: aloita hyppy painamalla välilyöntiä.", hintReady: "Vihje: aloita vauhti painamalla välilyöntiä.",
     hintWait: "Vihje: odota, että hyppääjä saavuttaa ponnistuslavan lopun, ja paina välilyöntiä.",
     hintTakeoff: "Vihje: ponnista nyt painamalla välilyöntiä.", hintMissed: "Vihje: ponnistusikkuna meni ohi; laskeudu tällä yrityksellä.",
@@ -290,6 +292,7 @@ function clampIndex(v, lo, hi) {
 // ---------------------------------------------------------------------------
 
 const STEP_MS = 26; // pace of one simulated BASIC "frame" (x-step)
+const RESULTS_DELAY_MS = 2200; // readability pause standing in for lines 720/740's delay loop
 
 let bestDistance = 110; // "KE" record display (line 10 starts at 110 in the original)
 let phase = "ready"; // ready -> approach -> flight -> tail -> result -> ready
@@ -324,6 +327,8 @@ let gameMode = "practice";
 let competition = null;
 let latestJudgeScore = null;
 let latestJumpDistance = null;
+let competitionTotalBeforeJump = null;
+let competitionPreviousDistance = null;
 let currentCountryIndex = 0;
 
 const input = { jump: false, raise: false, lower: false };
@@ -343,6 +348,10 @@ window.addEventListener("keydown", (event) => {
   } else if (event.code === "KeyD") {
     event.preventDefault();
     input.lower = true;
+  } else if (event.code === "Digit1" || event.code === "Numpad1") {
+    // BASIC line 1080: A$=INPUT$(1):IF A$<>"1" THEN 1080 - "1" continues past results.
+    event.preventDefault();
+    advanceToNextRound();
   }
 });
 
@@ -817,6 +826,12 @@ function prepareCompetitionPlayer() {
   resetToReady();
   const player = competition.competitors[0];
   currentCountryIndex = player.countryIndex;
+  // BASIC line 1190: the previous total and this jumper's last distance are
+  // only shown from round 2 onward ("IF KI > 1").
+  competitionTotalBeforeJump = competition.round > 1 ? player.total : null;
+  competitionPreviousDistance = competition.round > 1 ? player.jumps.at(-1)?.distance ?? null : null;
+  latestJudgeScore = null;
+  latestJumpDistance = null;
   statusEl.textContent = t("roundPrepare", { round: competition.round, name: player.name });
   updateHint();
 }
@@ -866,8 +881,13 @@ function completeCompetitionPlayerJump(distance, score) {
   if (competition.awaitingNext || competition.order[competition.turn] !== 0) return;
   recordCompetitionJump(0, { distance, points: score.total });
   competition.turn += 1;
-  simulateAiUntilPlayer();
   renderCompetition();
+  // BASIC lines 720/740: FOR R=1 TO 3000:NEXT R pauses so the judge marks
+  // and total stay readable before advancing to the next jumper or round.
+  setTimeout(() => {
+    simulateAiUntilPlayer();
+    renderCompetition();
+  }, RESULTS_DELAY_MS);
 }
 
 function startCompetition() {
@@ -928,6 +948,8 @@ practiceButton.addEventListener("click", () => {
   gameMode = "practice";
   competition = null;
   currentCountryIndex = 0;
+  competitionTotalBeforeJump = null;
+  competitionPreviousDistance = null;
   competitionSetup.hidden = true;
   competitionPanel.hidden = true;
   nextRoundButton.hidden = true;
@@ -948,11 +970,13 @@ competitionSetup.addEventListener("submit", (event) => {
   event.preventDefault();
   startCompetition();
 });
-nextRoundButton.addEventListener("click", () => {
+nextRoundButton.addEventListener("click", () => advanceToNextRound());
+
+function advanceToNextRound() {
   if (!competition || !competition.awaitingNext || competition.round >= competition.rounds) return;
   competition.round += 1;
   beginCompetitionRound();
-});
+}
 
 createCompetitorInputs();
 
@@ -1037,6 +1061,11 @@ function drawHill() {
     ctx.fillText(country, (65 + index * 35) * SCALE, 17 * SCALE);
   });
 
+  if (gameMode === "competition") {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(50 * SCALE, 20 * SCALE, 205 * SCALE, 25 * SCALE);
+  }
+
   if (latestJudgeScore) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(50 * SCALE, 22 * SCALE, 205 * SCALE, 8 * SCALE);
@@ -1044,6 +1073,35 @@ function drawHill() {
     latestJudgeScore.marks.forEach((mark, index) => {
       ctx.fillText(mark.toFixed(1), (59 + index * 35) * SCALE, 29 * SCALE);
     });
+  }
+
+  if (gameMode === "competition") {
+    // BASIC line 1190 shows the old total at x=60; line 990 writes the
+    // updated total at x=180 after the jump has been scored.
+    ctx.fillStyle = "#111";
+    ctx.font = `bold ${SCALE * 6}px monospace`;
+    if (competitionTotalBeforeJump !== null) {
+      ctx.fillText(competitionTotalBeforeJump.toFixed(1), 60 * SCALE, 39 * SCALE);
+    }
+    if (latestJudgeScore) {
+      ctx.fillText(competition.competitors[0].total.toFixed(1), 180 * SCALE, 39 * SCALE);
+    }
+
+    // BASIC line 1190: name/country box; line 1000 adds the rank once the
+    // jump is scored.
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 170 * SCALE, 158 * SCALE, 20 * SCALE);
+    ctx.fillStyle = "#111";
+    ctx.font = `bold ${SCALE * 5}px monospace`;
+    ctx.fillText(competition.competitors[0].name, 10 * SCALE, 178 * SCALE);
+    ctx.fillText(competition.competitors[0].country, 10 * SCALE, 189 * SCALE);
+    if (competitionPreviousDistance !== null) {
+      ctx.fillText(`${competitionPreviousDistance.toFixed(1)}m`, 100 * SCALE, 189 * SCALE);
+    }
+    if (latestJudgeScore) {
+      const rank = 1 + competition.competitors.filter((c) => c.total > competition.competitors[0].total).length;
+      ctx.fillText(`(${rank})`, 130 * SCALE, 178 * SCALE);
+    }
   }
 
   if (latestJumpDistance !== null) {
@@ -1074,7 +1132,43 @@ function drawSkier() {
   ctx.restore();
 }
 
+// BASIC lines 1010-1090: a full CLS results screen shown between rounds.
+function drawCompetitionResults() {
+  ctx.fillStyle = "#050514";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#7c8cff";
+  ctx.font = `bold ${SCALE * 6}px monospace`;
+  ctx.fillText(t("resultsTitle", { round: competition.round }), 10 * SCALE, 15 * SCALE);
+
+  ctx.font = `bold ${SCALE * 5}px monospace`;
+  ctx.fillText(t("rank"), 10 * SCALE, 30 * SCALE);
+  ctx.fillText(t("jumper"), 48 * SCALE, 30 * SCALE);
+  ctx.fillText(t("country"), 160 * SCALE, 30 * SCALE);
+  ctx.fillText(t("total"), 210 * SCALE, 30 * SCALE);
+  ctx.fillText("=".repeat(48), 10 * SCALE, 36 * SCALE);
+
+  const standings = [...competition.competitors].sort((a, b) => b.total - a.total);
+  standings.forEach((competitor, index) => {
+    const rank = 1 + standings.filter((other) => other.total > competitor.total).length;
+    const rowY = (36 + 10 * (index + 1)) * SCALE;
+    ctx.fillText(String(rank), 10 * SCALE, rowY);
+    ctx.fillText(competitor.name, 48 * SCALE, rowY);
+    ctx.fillText(competitor.country, 160 * SCALE, rowY);
+    ctx.fillText(competitor.total.toFixed(1), 210 * SCALE, rowY);
+  });
+
+  // BASIC line 760 skips the next-round loop once KI reaches KK; reflect
+  // that here instead of inviting a "next round" that will not happen.
+  const continueText = competition.round >= competition.rounds ? t("competitionComplete") : t("resultsContinue");
+  ctx.fillText(continueText, 10 * SCALE, (36 + 10 * (standings.length + 2)) * SCALE);
+}
+
 function render() {
+  if (gameMode === "competition" && competition?.awaitingNext) {
+    drawCompetitionResults();
+    return;
+  }
   drawHill();
   drawSkier();
 }
