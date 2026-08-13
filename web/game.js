@@ -828,14 +828,22 @@ function renderCompetition() {
   });
 }
 
-// AI-controlled entrants (not present in the original) jump automatically
-// with a deterministic result so human players always have something to beat.
-function aiJump(competitorIndex) {
-  const seed = (competition.round * 37 + competitorIndex * 53) % 100;
-  const distance = 62 + (seed % 31) + (seed % 2) * 0.5;
-  const distanceBonus = Math.floor(((distance - 60) * 600) / 55) / 10;
-  const styleTotal = 43 + (seed % 14) * 0.5;
-  return { distance, points: styleTotal + distanceBonus };
+// AI-controlled entrants (not present in the original) jump automatically.
+// Each keeps a persistent skill level (set once per competition) so some
+// opponents are consistently tougher than others; per-jump randomness and
+// an occasional crash keep any single AI's results from being predictable.
+function aiJump(competitor) {
+  const skill = competitor.skill;
+  const crashed = Math.random() > 0.85 + skill * 0.13;
+  let distance = 60 + skill * 55 + (Math.random() - 0.5) * 24;
+  if (crashed) distance -= 20;
+  distance = Math.max(45, Math.min(126, distance));
+  const distanceBonus = distance < 60 ? 0 : Math.floor(((distance - 60) * 600) / 55) / 10;
+  let PT = 5 + skill * 11 + (Math.random() - 0.5) * 6;
+  if (crashed) PT -= 10;
+  PT = Math.max(0, Math.min(20, PT));
+  const points = Math.round((PT * 3 + distanceBonus) * 10) / 10;
+  return { distance: Math.round(distance * 10) / 10, points };
 }
 
 function recordCompetitionJump(competitorIndex, result) {
@@ -883,7 +891,7 @@ function advanceCompetitionTurn() {
       prepareCurrentJumper();
       return;
     }
-    recordCompetitionJump(competitorIndex, aiJump(competitorIndex));
+    recordCompetitionJump(competitorIndex, aiJump(competition.competitors[competitorIndex]));
     competition.turn += 1;
   }
   completeCompetitionRound();
@@ -922,14 +930,19 @@ function startCompetition() {
   competition = {
     round: 1,
     rounds: Math.max(1, Math.min(6, Number(roundCountEl.value) || 1)),
-    competitors: names.map((name, index) => ({
-      name: name.value.trim() || t("jumperName", { number: index + 1 }),
-      country: countries[index].value,
-      countryIndex: COUNTRIES.indexOf(countries[index].value),
-      human: humans[index].checked,
-      total: 0,
-      jumps: [],
-    })),
+    competitors: names.map((name, index) => {
+      const isHuman = humans[index].checked;
+      return {
+        name: name.value.trim() || t("jumperName", { number: index + 1 }),
+        country: countries[index].value,
+        countryIndex: COUNTRIES.indexOf(countries[index].value),
+        human: isHuman,
+        // Each AI keeps its own difficulty for the whole competition.
+        skill: isHuman ? 1 : 0.35 + Math.random() * 0.65,
+        total: 0,
+        jumps: [],
+      };
+    }),
     order: [],
     turn: 0,
     awaitingNext: false,
