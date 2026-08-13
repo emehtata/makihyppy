@@ -1,8 +1,17 @@
-IMAGE ?= registry.biergartenrajis.fi/makihyppy:latest
+IMAGE ?= makihyppy:latest
 CONTAINER ?= makihyppy
 PORT ?= 8877
+VENV ?= .venv
+PYTHON ?= $(VENV)/bin/python
 
-.PHONY: build start stop remove restart logs shell status test coverage e2e
+.PHONY: build start stop remove restart logs shell status test coverage e2e run
+
+$(PYTHON):
+	python3 -m venv $(VENV)
+
+run: $(PYTHON)
+	$(PYTHON) build_web_version.py
+	cd web && ../$(PYTHON) -m http.server $(PORT)
 
 build:
 	docker build --tag $(IMAGE) .

@@ -323,6 +323,7 @@ let skiAngle = 0;
 let gameMode = "practice";
 let competition = null;
 let latestJudgeScore = null;
+let latestJumpDistance = null;
 let currentCountryIndex = 0;
 
 const input = { jump: false, raise: false, lower: false };
@@ -448,6 +449,7 @@ function startApproach() {
   lastMark = 0;
   E = 0;
   latestJudgeScore = null;
+  latestJumpDistance = null;
   setSkiAngle(0);
   phase = "approach";
   updateStance();
@@ -895,6 +897,7 @@ function startCompetition() {
 function finishJump() {
   const distance = computeDistance();
   const score = computeJudgesScore(distance, currentCountryIndex);
+  latestJumpDistance = distance;
   const points = score.total;
   const hallMode = gameMode;
   const jumperName = hallMode === "competition" ? competition?.competitors[0].name ?? t("player") : t("player");
@@ -961,25 +964,6 @@ function drawHill() {
   ctx.fillStyle = "#bfe3ff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // BASIC lines 590-600 and 970: the same five national judges stay above
-  // their marks in a fixed top-of-screen panel.
-  ctx.fillStyle = "#173b5d";
-  ctx.fillRect(50 * SCALE, 8 * SCALE, 205 * SCALE, 12 * SCALE);
-  ctx.fillStyle = "#f8f3e5";
-  ctx.font = `${SCALE * 5}px monospace`;
-  JUDGE_COUNTRY_CODES.forEach((country, index) => {
-    ctx.fillText(country, (65 + index * 35) * SCALE, 17 * SCALE);
-  });
-
-  if (latestJudgeScore) {
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(50 * SCALE, 20 * SCALE, 205 * SCALE, 11 * SCALE);
-    ctx.fillStyle = "#111";
-    latestJudgeScore.marks.forEach((mark, index) => {
-      ctx.fillText(mark.toFixed(1), (59 + index * 35) * SCALE, 29 * SCALE);
-    });
-  }
-
   // --- Ground / hill surface (lines 960-970) -------------------------------
   // The real hill surface only starts at x=71 (the takeoff table); under the
   // inrun tower (x=0..70) the ground is just a flat baseline at y=90
@@ -1040,10 +1024,35 @@ function drawHill() {
   ctx.stroke();
 
   ctx.fillStyle = "#333";
-  ctx.font = `${SCALE * 5}px monospace`;
+  ctx.font = `bold ${SCALE * 5}px monospace`;
   ctx.fillText("120m", 164 * SCALE, 172 * SCALE);
   ctx.fillText("100m", 148 * SCALE, 159 * SCALE);
   ctx.fillText("80m", 134 * SCALE, 144 * SCALE);
+
+  // BASIC lines 470, 590-600, and 970: draw text strips last so terrain
+  // rendering cannot cover their white backgrounds.
+  ctx.fillStyle = "#111";
+  ctx.font = `bold ${SCALE * 5}px monospace`;
+  JUDGE_COUNTRY_CODES.forEach((country, index) => {
+    ctx.fillText(country, (65 + index * 35) * SCALE, 17 * SCALE);
+  });
+
+  if (latestJudgeScore) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(50 * SCALE, 22 * SCALE, 205 * SCALE, 8 * SCALE);
+    ctx.fillStyle = "#111";
+    latestJudgeScore.marks.forEach((mark, index) => {
+      ctx.fillText(mark.toFixed(1), (59 + index * 35) * SCALE, 29 * SCALE);
+    });
+  }
+
+  if (latestJumpDistance !== null) {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(150 * SCALE, 183 * SCALE, 105 * SCALE, 9 * SCALE);
+    ctx.fillStyle = "#111";
+    ctx.font = `bold ${SCALE * 6}px monospace`;
+    ctx.fillText(`${latestJumpDistance.toFixed(1)}m`, 154 * SCALE, 190 * SCALE);
+  }
 }
 
 function drawSkier() {

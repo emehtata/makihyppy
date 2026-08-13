@@ -17,12 +17,14 @@ python3 extract_svi_basic.py data/makihyppy.cas data/makihyppy.bas
 
 ## Run locally
 
-Open `web/index.html` directly in a browser, or serve the port with Python:
+Open `web/index.html` directly in a browser, or start a local server. The
+`run` target creates `.venv` on first use:
 
 ```sh
-cd web
-python3 -m http.server 8877
+make run
 ```
+
+Then open `http://localhost:8877`.
 
 The browser game controls are:
 
