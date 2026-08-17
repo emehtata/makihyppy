@@ -12,7 +12,14 @@ test("renders the game, original credit, and generated version", async ({ page }
   await expect(page.locator("#version")).toHaveText(/^v[0-9a-f]{12} built \d{8}-\d{6} UTC$/);
 });
 
+test("shows the original selection menu before a mode is chosen", async ({ page }) => {
+  await expect(page.locator("#status")).toHaveText("Press H, K, or L");
+  await page.keyboard.press("KeyH");
+  await expect(page.locator("#status")).toHaveText("Press SPACE to start the approach run.");
+});
+
 test("starts the practice approach with Space", async ({ page }) => {
+  await page.getByRole("button", { name: "Practice" }).click();
   await page.keyboard.press("Space");
   await expect(page.locator("#status")).toHaveText(/Approach run/);
   await expect(page.locator("#hint")).toHaveText(/takeoff window/);
@@ -25,6 +32,7 @@ test("uses Finnish when the browser prefers Finnish", async ({ browser }) => {
 
   await expect(page.locator("html")).toHaveAttribute("lang", "fi");
   await expect(page.getByRole("button", { name: "Harjoitus" })).toBeVisible();
+  await page.getByRole("button", { name: "Harjoitus" }).click();
   await expect(page.locator("#status")).toHaveText("Aloita vauhti painamalla välilyöntiä.");
 
   await context.close();

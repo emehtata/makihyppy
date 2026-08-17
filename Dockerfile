@@ -5,7 +5,7 @@ COPY build_web_version.py ./
 COPY web ./web
 RUN python3 build_web_version.py
 
-FROM nginx:1.27-alpine
+FROM nginx:1.28-alpine
 
 COPY --from=version /workspace/web /usr/share/nginx/html
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf

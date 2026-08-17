@@ -1,4 +1,5 @@
-IMAGE ?= makihyppy:latest
+REGISTRY ?= localhost:5000
+IMAGE ?= $(REGISTRY)/makihyppy:latest
 CONTAINER ?= makihyppy
 PORT ?= 8877
 VENV ?= .venv

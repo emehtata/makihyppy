@@ -7,7 +7,11 @@
 </head>
 <body>
   <h1 data-i18n="title">Mäkihyppy — browser port</h1>
-  <p id="sourceNote" class="source-note">Ported from the original Spectravideo/MSX BASIC cassette listing (data/makihyppy.bas). Practice and competition modes include the original jump timing, in-flight balance, distance, and 5-judge style scoring.</p>
+  <p id="sourceNote" class="source-note">Ported from the original Spectravideo SVI-328 BASIC cassette listing (data/makihyppy.bas). Practice and competition modes include the original jump timing, in-flight balance, distance, and 5-judge style scoring.</p>
+  <details id="differences">
+    <summary data-i18n="differencesSummary">What's different from the original</summary>
+    <p data-i18n="differencesNote">Differences from the original: competitors can be toggled between human control and AI opponents (not in the original, which only supported humans taking turns on shared controls); AI difficulty and results vary between games; jump distances are saved to a local Hall of Fame; the interface is localized to your browser's language; and pressing L on the start menu shows a closing screen instead of ending the program, since a web page cannot do that.</p>
+  </details>
   <p class="credit" data-i18n="credit">Original game by Anssi Pulkkinen, published in Mikrobitti 1/1985.</p>
 
   <canvas id="game" width="768" height="576"></canvas>

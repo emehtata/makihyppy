@@ -203,6 +203,17 @@ details#help ul {
   padding-left: 1.25rem;
 }
 
+details#differences {
+  box-sizing: border-box;
+  max-width: 40rem;
+  font-size: 0.75rem;
+  color: #cfd4e0;
+}
+
+details#differences p {
+  margin: 0.4rem 0 0;
+}
+
 #hallOfFameDialog {
   background: #1a2432;
   border: 1px solid #7fa9c9;
@@ -273,7 +284,8 @@ details#help ul {
   .source-note,
   .credit,
   #version,
-  details#help {
+  details#help,
+  details#differences {
     display: none;
   }
 

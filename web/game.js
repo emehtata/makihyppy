@@ -1,6 +1,6 @@
 "use strict";
 
-// Browser port of the SVI/MSX BASIC ski-jump game "Makihyppy"
+// Browser port of the Spectravideo SVI-328 BASIC ski-jump game "Makihyppy"
 // (see ../data/makihyppy.bas for the extracted source listing).
 //
 // This first pass ports the single-jumper practice loop only:
@@ -51,7 +51,9 @@ const TRANSLATIONS = {
   en: {
     title: "Mäkihyppy — browser port",
     documentTitle: "Mäkihyppy",
-    sourceNote: "Ported from the original Spectravideo/MSX BASIC cassette listing (data/makihyppy.bas). Practice and competition modes include the original jump timing, in-flight balance, distance, and 5-judge style scoring.",
+    sourceNote: "Ported from the original Spectravideo SVI-328 BASIC cassette listing (data/makihyppy.bas). Practice and competition modes include the original jump timing, in-flight balance, distance, and 5-judge style scoring.",
+    differencesNote: "Differences from the original: competitors can be toggled between human control and AI opponents (not in the original, which only supported humans taking turns on shared controls); AI difficulty and results vary between games; jump distances are saved to a local Hall of Fame; the interface is localized to your browser's language; and pressing L on the start menu shows a closing screen instead of ending the program, since a web page cannot do that.",
+    differencesSummary: "What's different from the original",
     credit: "Original game by Anssi Pulkkinen, published in Mikrobitti 1/1985.",
     gameControls: "Game controls", raiseSkis: "Raise skis", lowerSkis: "Lower skis", jump: "Jump",
     bestDistance: "Best distance", skiPitch: "Ski pitch", stance: "Stance", gameMode: "Game mode",
@@ -67,6 +69,8 @@ const TRANSLATIONS = {
     hintComplete: "Hint: competition complete. Review the final standings.",
     hintNextRound: "Hint: review the standings, then start the next round.",
     resultsTitle: "Results after round {round}", resultsContinue: "Press 1 or Next round to continue",
+    menuTitle: "Selection", menuPractice: "H = Practice", menuCompetition: "K = Competition", menuQuit: "L = Quit", menuHint: "Press H, K, or L",
+    practiceExitHint: "Press F1 to return to the menu", quitMessage: "Thanks for playing!",
     hintPlayer: "{name}: press SPACE to start your jump.", hintReady: "Hint: press SPACE to begin the approach.",
     hintWait: "Hint: wait until the skier reaches the end of the ramp, then press SPACE.",
     hintTakeoff: "Hint: press SPACE now for the best takeoff.", hintMissed: "Hint: takeoff window missed; ride out this attempt.",
@@ -87,7 +91,9 @@ const TRANSLATIONS = {
   fi: {
     title: "Mäkihyppy — selainversio",
     documentTitle: "Mäkihyppy",
-    sourceNote: "Siirretty alkuperäisestä Spectravideo/MSX BASIC -kasettilistauksesta (data/makihyppy.bas). Harjoitus- ja kilpailutilat sisältävät alkuperäisen ponnistuksen ajoituksen, ilmatasapainon, pituuden ja viiden tuomarin tyylipisteet.",
+    sourceNote: "Siirretty alkuperäisestä Spectravideo SVI-328 BASIC -kasettilistauksesta (data/makihyppy.bas). Harjoitus- ja kilpailutilat sisältävät alkuperäisen ponnistuksen ajoituksen, ilmatasapainon, pituuden ja viiden tuomarin tyylipisteet.",
+    differencesNote: "Erot alkuperäiseen: kilpailijat voi vaihtaa ihmis- tai tekoäly-ohjattaviksi (tekoälyvastustajia ei ollut alkuperäisessä, jossa kaikki pelasivat vuorotellen samoilla ohjaimilla); tekoälyn taso ja tulokset vaihtelevat peleittäin; hyppyjen pituudet tallentuvat paikalliseen kunniatauluun; käyttöliittymä on lokalisoitu selaimesi kielen mukaan; ja L-näppäimen painaminen aloitusvalikossa näyttää sulkeutumisruudun ohjelman lopettamisen sijaan, koska verkkosivu ei voi tehdä sitä.",
+    differencesSummary: "Mitä on erilaista alkuperäiseen verrattuna",
     credit: "Alkuperäinen peli: Anssi Pulkkinen, Mikrobitti 1/1985.",
     gameControls: "Pelin ohjaimet", raiseSkis: "Nosta sukset", lowerSkis: "Laske sukset", jump: "Hyppää",
     bestDistance: "Paras pituus", skiPitch: "Suksien kulma", stance: "Asento", gameMode: "Pelitila",
@@ -103,6 +109,8 @@ const TRANSLATIONS = {
     hintComplete: "Vihje: kilpailu on päättynyt. Tarkista lopputulokset.",
     hintNextRound: "Vihje: tarkista tulokset ja aloita sitten seuraava kierros.",
     resultsTitle: "Tulokset {round}. kierroksen jälkeen", resultsContinue: "Paina 1 tai Seuraava kierros jatkaaksesi",
+    menuTitle: "Valinta", menuPractice: "H = Harjoitus", menuCompetition: "K = Kilpailu", menuQuit: "L = Lopetus", menuHint: "Paina H, K tai L",
+    practiceExitHint: "Paina F1 palataksesi valikkoon", quitMessage: "Kiitos pelaamisesta!",
     hintPlayer: "{name}: aloita hyppy painamalla välilyöntiä.", hintReady: "Vihje: aloita vauhti painamalla välilyöntiä.",
     hintWait: "Vihje: odota, että hyppääjä saavuttaa ponnistuslavan lopun, ja paina välilyöntiä.",
     hintTakeoff: "Vihje: ponnista nyt painamalla välilyöntiä.", hintMissed: "Vihje: ponnistusikkuna meni ohi; laskeudu tällä yrityksellä.",
@@ -227,7 +235,7 @@ const SPRITE_DATA_RAW = [
   .map(Number);
 
 // Decode the raw byte stream into 16x16 monochrome sprite bitmaps.
-// MSX 16x16 sprite pattern layout: bytes 0-15 = left half (16 rows, 8px
+// TMS9918 16x16 sprite pattern layout: bytes 0-15 = left half (16 rows, 8px
 // wide), bytes 16-31 = right half (16 rows, 8px wide).
 function decodeSprite(bytes32) {
   const rows = [];
@@ -281,7 +289,7 @@ function buildFlightTable() {
 const M = buildHillProfile();
 const P = buildFlightTable();
 const JUDGE_COUNTRY_CODES = ["FIN", "AUT", "NOR", "DDR", "CAN"];
-// Line 1200's V index into the MSX/TMS9918 palette: FIN=4, AUT=8, NOR=6, DDR=10, CAN=12.
+// Line 1200's V index into the TMS9918 palette: FIN=4, AUT=8, NOR=6, DDR=10, CAN=12.
 const COUNTRY_SKI_COLORS = ["#1e3a8a", "#db6559", "#b95e51", "#ccc35e", "#3aa241"];
 
 function clampIndex(v, lo, hi) {
@@ -324,7 +332,7 @@ let runoutX = 0;
 let crashLandX = 0;
 let crashKneeOffset = 0;
 let skiAngle = 0;
-let gameMode = "practice";
+let gameMode = "menu"; // BASIC lines 680-695: starts at the VALINTA (selection) menu
 let competition = null;
 let latestJudgeScore = null;
 let latestJumpDistance = null;
@@ -340,6 +348,11 @@ const GAME_VERSION = window.MAKIHYPPY_VERSION ?? { source: "development", built:
 versionEl.textContent = `v${GAME_VERSION.source} built ${GAME_VERSION.built}`;
 
 window.addEventListener("keydown", (event) => {
+  // Let normal typing in the competitor name/country/round inputs through
+  // untouched, instead of hijacking letters like H/K/L or A/D.
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
+    return;
+  }
   if (event.code === "Space") {
     event.preventDefault();
     if (!input.jump) onJumpKey();
@@ -354,6 +367,23 @@ window.addEventListener("keydown", (event) => {
     // BASIC line 1080: A$=INPUT$(1):IF A$<>"1" THEN 1080 - "1" continues past results.
     event.preventDefault();
     advanceToNextRound();
+  } else if (gameMode === "menu" || gameMode === "quit") {
+    // BASIC line 690: V$=INPUT$(1) reads the H/K/L menu choice.
+    if (event.code === "KeyH") {
+      event.preventDefault();
+      enterPracticeMode();
+    } else if (event.code === "KeyK") {
+      event.preventDefault();
+      competitionSetup.hidden = false;
+      createCompetitorInputs();
+    } else if (event.code === "KeyL") {
+      event.preventDefault();
+      enterQuitScreen();
+    }
+  } else if (gameMode === "practice" && event.code === "F1") {
+    // BASIC line 810/830: ON KEY GOSUB 830 returns to the menu on F1.
+    event.preventDefault();
+    returnToMenu();
   }
 });
 
@@ -393,6 +423,11 @@ function updateStance() {
 }
 
 function updateHint() {
+  if (gameMode === "menu" || gameMode === "quit") {
+    hintEl.textContent = t("menuHint");
+    return;
+  }
+
   if (gameMode === "competition" && phase === "ready" && competition?.awaitingNext) {
     hintEl.textContent = competition.round >= competition.rounds ? t("hintComplete") : t("hintNextRound");
     return;
@@ -438,6 +473,7 @@ function stanceAngle(stance) {
 }
 
 function onJumpKey() {
+  if (gameMode === "menu" || gameMode === "quit") return;
   if (phase === "ready") {
     if (gameMode === "competition" && (!competition || competition.awaitingNext)) {
       return;
@@ -987,7 +1023,9 @@ function finishJump() {
   }
 }
 
-practiceButton.addEventListener("click", () => {
+practiceButton.addEventListener("click", enterPracticeMode);
+
+function enterPracticeMode() {
   gameMode = "practice";
   competition = null;
   currentCountryIndex = 0;
@@ -1000,7 +1038,23 @@ practiceButton.addEventListener("click", () => {
   resetToReady();
   statusEl.textContent = t("readyStatus");
   updateHint();
-});
+}
+
+// BASIC line 830: KEY OFF ... RETURN 690 - F1 sends practice back to the menu.
+function returnToMenu() {
+  gameMode = "menu";
+  phase = "ready";
+  statusEl.textContent = t("menuHint");
+  updateHint();
+}
+
+// BASIC line 695: L/l runs END; the browser has no equivalent, so this just
+// shows a closing screen (H/K still work to come back from it).
+function enterQuitScreen() {
+  gameMode = "quit";
+  statusEl.textContent = t("quitMessage");
+  updateHint();
+}
 
 competitionButton.addEventListener("click", () => {
   competitionSetup.hidden = !competitionSetup.hidden;
@@ -1094,6 +1148,13 @@ function drawHill() {
   JUDGE_COUNTRY_CODES.forEach((country, index) => {
     ctx.fillText(country, (65 + index * 35) * SCALE, 17 * SCALE);
   });
+
+  if (gameMode === "practice") {
+    // BASIC line 810: "VOIT LOPETTAA HARJOITUKSEN PAINAMALLA F1".
+    ctx.fillStyle = "#000";
+    ctx.font = `bold ${SCALE * 4}px monospace`;
+    ctx.fillText(t("practiceExitHint"), 10 * SCALE, 132 * SCALE);
+  }
 
   if (gameMode === "competition") {
     ctx.fillStyle = "#fff";
@@ -1199,7 +1260,43 @@ function drawCompetitionResults() {
   ctx.fillText(continueText, 10 * SCALE, (36 + 10 * (standings.length + 2)) * SCALE);
 }
 
+// BASIC lines 680-695: the original "VALINTA" (selection) menu, shown
+// before choosing practice, competition, or quitting (COLOR 3,1).
+function drawMenu() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#74d07d";
+  ctx.font = `bold ${SCALE * 7}px monospace`;
+  ctx.fillText(t("menuTitle"), 95 * SCALE, 45 * SCALE);
+  ctx.font = `bold ${SCALE * 5}px monospace`;
+  ctx.fillText("=======", 95 * SCALE, 54 * SCALE);
+  ctx.fillText(t("menuPractice"), 60 * SCALE, 80 * SCALE);
+  ctx.fillText(t("menuCompetition"), 60 * SCALE, 92 * SCALE);
+  ctx.fillText(t("menuQuit"), 60 * SCALE, 104 * SCALE);
+  ctx.fillText(t("menuHint"), 40 * SCALE, 130 * SCALE);
+}
+
+// BASIC line 695: L/l runs END; the browser has no equivalent, so this just
+// shows a closing screen (H/K still work to come back from it).
+function drawQuitScreen() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#74d07d";
+  ctx.font = `bold ${SCALE * 6}px monospace`;
+  ctx.fillText(t("quitMessage"), 40 * SCALE, 90 * SCALE);
+  ctx.font = `bold ${SCALE * 5}px monospace`;
+  ctx.fillText(t("menuHint"), 40 * SCALE, 105 * SCALE);
+}
+
 function render() {
+  if (gameMode === "menu") {
+    drawMenu();
+    return;
+  }
+  if (gameMode === "quit") {
+    drawQuitScreen();
+    return;
+  }
   if (gameMode === "competition" && competition?.awaitingNext) {
     drawCompetitionResults();
     return;
@@ -1230,7 +1327,7 @@ function tick(now) {
 }
 
 bestEl.textContent = bestDistance.toFixed(1);
-statusEl.textContent = t("readyStatus");
+statusEl.textContent = t("menuHint");
 renderHallOfFame("practice");
 renderHallOfFame("competition");
 updateHint();
