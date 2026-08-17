@@ -68,7 +68,7 @@ const TRANSLATIONS = {
     ready: "ready", safe: "safe", fall: "fall",
     hintComplete: "Hint: competition complete. Review the final standings.",
     hintNextRound: "Hint: review the standings, then start the next round.",
-    resultsTitle: "Results after round {round}", resultsContinue: "Press 1 or Next round to continue",
+    resultsTitle: "Results after round {round}", resultsContinue: "Press 1 or Next round to continue", competitionCompleteContinue: "Press 1 to return to the menu",
     menuTitle: "Selection", menuPractice: "H = Practice", menuCompetition: "K = Competition", menuQuit: "L = Quit", menuHint: "Press H, K, or L",
     practiceExitHint: "Press F1 to return to the menu", quitMessage: "Thanks for playing!",
     hintPlayer: "{name}: press SPACE to start your jump.", hintReady: "Hint: press SPACE to begin the approach.",
@@ -108,7 +108,7 @@ const TRANSLATIONS = {
     ready: "valmis", safe: "turvallinen", fall: "kaatuminen",
     hintComplete: "Vihje: kilpailu on päättynyt. Tarkista lopputulokset.",
     hintNextRound: "Vihje: tarkista tulokset ja aloita sitten seuraava kierros.",
-    resultsTitle: "Tulokset {round}. kierroksen jälkeen", resultsContinue: "Paina 1 tai Seuraava kierros jatkaaksesi",
+    resultsTitle: "Tulokset {round}. kierroksen jälkeen", resultsContinue: "Paina 1 tai Seuraava kierros jatkaaksesi", competitionCompleteContinue: "Paina 1 palataksesi valikkoon",
     menuTitle: "Valinta", menuPractice: "H = Harjoitus", menuCompetition: "K = Kilpailu", menuQuit: "L = Lopetus", menuHint: "Paina H, K tai L",
     practiceExitHint: "Paina F1 palataksesi valikkoon", quitMessage: "Kiitos pelaamisesta!",
     hintPlayer: "{name}: aloita hyppy painamalla välilyöntiä.", hintReady: "Vihje: aloita vauhti painamalla välilyöntiä.",
@@ -1043,6 +1043,14 @@ function enterPracticeMode() {
 // BASIC line 830: KEY OFF ... RETURN 690 - F1 sends practice back to the menu.
 function returnToMenu() {
   gameMode = "menu";
+  competition = null;
+  currentCountryIndex = 0;
+  currentJumperIndex = 0;
+  competitionTotalBeforeJump = null;
+  competitionPreviousDistance = null;
+  competitionSetup.hidden = true;
+  competitionPanel.hidden = true;
+  nextRoundButton.hidden = true;
   phase = "ready";
   statusEl.textContent = t("menuHint");
   updateHint();
@@ -1071,7 +1079,13 @@ competitionSetup.addEventListener("submit", (event) => {
 nextRoundButton.addEventListener("click", () => advanceToNextRound());
 
 function advanceToNextRound() {
-  if (!competition || !competition.awaitingNext || competition.round >= competition.rounds) return;
+  if (!competition || !competition.awaitingNext) return;
+  // BASIC line 760/770: once KI reaches KK, the next "1" press goes back
+  // to the menu (line 690) instead of starting a nonexistent next round.
+  if (competition.round >= competition.rounds) {
+    returnToMenu();
+    return;
+  }
   competition.round += 1;
   beginCompetitionRound();
 }
@@ -1254,9 +1268,9 @@ function drawCompetitionResults() {
     ctx.fillText(competitor.total.toFixed(1), 210 * SCALE, rowY);
   });
 
-  // BASIC line 760 skips the next-round loop once KI reaches KK; reflect
-  // that here instead of inviting a "next round" that will not happen.
-  const continueText = competition.round >= competition.rounds ? t("competitionComplete") : t("resultsContinue");
+  // BASIC line 760/770: once KI reaches KK, "1" returns to the menu (690)
+  // instead of a nonexistent next round.
+  const continueText = competition.round >= competition.rounds ? t("competitionCompleteContinue") : t("resultsContinue");
   ctx.fillText(continueText, 10 * SCALE, (36 + 10 * (standings.length + 2)) * SCALE);
 }
 
