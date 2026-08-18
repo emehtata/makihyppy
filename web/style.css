@@ -42,21 +42,23 @@ canvas {
   width: min(calc(100vw - 2rem), calc(48dvh * 4 / 3));
 }
 
-#touchControls {
+#gameStage {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
+#touchZones {
   display: none;
-  gap: 0.6rem;
-  justify-content: center;
-  width: min(100%, 32rem);
 }
 
-.touchButton {
-  min-height: 3rem;
-  min-width: 3.5rem;
-  touch-action: none;
-}
-
-.jumpButton {
-  min-width: 7rem;
+#touchHint {
+  display: none;
+  margin: 0;
+  max-width: 32rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: #a9b1c3;
 }
 
 #hud {
@@ -293,8 +295,20 @@ details#differences p {
     width: min(calc(100vw - 1.2rem), calc(56dvh * 4 / 3));
   }
 
-  #touchControls {
+  #touchZones {
     display: flex;
+    position: absolute;
+    inset: 0;
+  }
+
+  .touchZone {
+    flex: 1;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #touchHint {
+    display: block;
   }
 
   #hud {

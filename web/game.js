@@ -39,9 +39,9 @@ const competitionMessageEl = document.getElementById("competitionMessage");
 const scoreboardBody = document.getElementById("scoreboardBody");
 const nextRoundButton = document.getElementById("nextRoundButton");
 const sourceNoteEl = document.getElementById("sourceNote");
-const jumpButton = document.getElementById("jumpButton");
-const raiseButton = document.getElementById("raiseButton");
-const lowerButton = document.getElementById("lowerButton");
+const jumpZone = document.getElementById("jumpZone");
+const raiseZone = document.getElementById("raiseZone");
+const lowerZone = document.getElementById("lowerZone");
 const practiceHallListEl = document.getElementById("practiceHallList");
 const competitionHallListEl = document.getElementById("competitionHallList");
 
@@ -59,12 +59,13 @@ const TRANSLATIONS = {
     bestDistance: "Best distance", skiPitch: "Ski pitch", stance: "Stance", gameMode: "Game mode",
     practice: "Practice", competition: "Competition", competitors: "Competitors", rounds: "Rounds",
     startCompetition: "Start competition", competitionStandings: "Competition standings", rank: "Rank",
-    jumper: "Jumper", country: "Country", lastJump: "Last jump", total: "Total", nextRound: "Next round",
+    jumper: "Jumper", country: "Country", lastJump: "Last jump", total: "Total", nextRound: "Next round", backToMenu: "Back to menu",
     hallOfFame: "Hall of fame", topJumps: "Top jumps", close: "Close", practiceHall: "Practice", competitionHall: "Competition", noJumpsYet: "No jumps yet",
     controls: "Controls",
     helpJump: "Space - start the approach run, then press again at the right moment to take off.",
     helpStance: "A / D - raise or lower the skis while airborne. This changes the original flight stance, including its risk and scoring effects.",
     helpLanding: "Land in stance 1 or 2 for a clean landing. Stance 3 or 4 falls; pushing beyond either end also falls.",
+    touchHint: "Tap the left third of the screen to raise skis, the middle to jump, and the right third to lower skis.",
     ready: "ready", safe: "safe", fall: "fall",
     hintComplete: "Hint: competition complete. Review the final standings.",
     hintNextRound: "Hint: review the standings, then start the next round.",
@@ -99,12 +100,13 @@ const TRANSLATIONS = {
     bestDistance: "Paras pituus", skiPitch: "Suksien kulma", stance: "Asento", gameMode: "Pelitila",
     practice: "Harjoitus", competition: "Kilpailu", competitors: "Kilpailijoita", rounds: "Kierroksia",
     startCompetition: "Aloita kilpailu", competitionStandings: "Kilpailun tulokset", rank: "Sija",
-    jumper: "Hyppääjä", country: "Maa", lastJump: "Viime hyppy", total: "Yhteensä", nextRound: "Seuraava kierros",
+    jumper: "Hyppääjä", country: "Maa", lastJump: "Viime hyppy", total: "Yhteensä", nextRound: "Seuraava kierros", backToMenu: "Takaisin valikkoon",
     hallOfFame: "Kunniataulu", topJumps: "Parhaat hypyt", close: "Sulje", practiceHall: "Harjoitus", competitionHall: "Kilpailu", noJumpsYet: "Ei hyppyjä vielä",
     controls: "Ohjaimet",
     helpJump: "Välilyönti - aloita vauhti ja paina uudelleen oikealla hetkellä ponnistaaksesi.",
     helpStance: "A / D - nosta tai laske suksia ilmassa. Asento vaikuttaa lentoon, riskiin ja pisteisiin.",
     helpLanding: "Laskeudu asennossa 1 tai 2. Asennot 3 ja 4 aiheuttavat kaatumisen; rajan ylitys kaataa myös.",
+    touchHint: "Napauta näytön vasenta kolmannesta nostaaksesi suksia, keskiosaa hypätäksesi ja oikeaa kolmannesta laskeaksesi suksia.",
     ready: "valmis", safe: "turvallinen", fall: "kaatuminen",
     hintComplete: "Vihje: kilpailu on päättynyt. Tarkista lopputulokset.",
     hintNextRound: "Vihje: tarkista tulokset ja aloita sitten seuraava kierros.",
@@ -409,9 +411,9 @@ function bindTouchControl(button, inputName, onPress) {
   button.addEventListener("lostpointercapture", release);
 }
 
-bindTouchControl(jumpButton, "jump", onJumpKey);
-bindTouchControl(raiseButton, "raise");
-bindTouchControl(lowerButton, "lower");
+bindTouchControl(jumpZone, "jump", onJumpKey);
+bindTouchControl(raiseZone, "raise");
+bindTouchControl(lowerZone, "lower");
 
 function setSkiAngle(angle) {
   skiAngle = angle;
@@ -906,14 +908,16 @@ function prepareCurrentJumper() {
 function completeCompetitionRound() {
   competition.awaitingNext = true;
   renderCompetition();
+  nextRoundButton.hidden = false;
   if (competition.round < competition.rounds) {
     competitionMessageEl.textContent = t("roundComplete", { round: competition.round });
     statusEl.textContent = t("roundCompleteStatus");
-    nextRoundButton.hidden = false;
+    nextRoundButton.textContent = t("nextRound");
   } else {
     competitionMessageEl.textContent = t("competitionComplete");
     statusEl.textContent = t("competitionCompleteStatus");
-    nextRoundButton.hidden = true;
+    // Same button, now returns to the menu (advanceToNextRound handles this).
+    nextRoundButton.textContent = t("backToMenu");
   }
   updateHint();
 }

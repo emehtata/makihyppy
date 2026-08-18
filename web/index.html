@@ -14,12 +14,15 @@
   </details>
   <p class="credit" data-i18n="credit">Original game by Anssi Pulkkinen, published in Mikrobitti 1/1985.</p>
 
-  <canvas id="game" width="768" height="576"></canvas>
-  <div id="touchControls" aria-label="Game controls" data-i18n-aria-label="gameControls">
-    <button id="raiseButton" class="touchButton" type="button" aria-label="Raise skis" data-i18n-aria-label="raiseSkis">A</button>
-    <button id="jumpButton" class="touchButton jumpButton" type="button" data-i18n="jump">Jump</button>
-    <button id="lowerButton" class="touchButton" type="button" aria-label="Lower skis" data-i18n-aria-label="lowerSkis">D</button>
+  <div id="gameStage">
+    <canvas id="game" width="768" height="576"></canvas>
+    <div id="touchZones" aria-hidden="true">
+      <div id="raiseZone" class="touchZone"></div>
+      <div id="jumpZone" class="touchZone"></div>
+      <div id="lowerZone" class="touchZone"></div>
+    </div>
   </div>
+  <p id="touchHint" data-i18n="touchHint">Tap the left third of the screen to raise skis, the middle to jump, and the right third to lower skis.</p>
 
   <div id="hud">
     <div id="status">Press SPACE to start the approach run.</div>
