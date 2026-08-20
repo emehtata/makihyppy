@@ -3,11 +3,11 @@
 // Browser port of the Spectravideo SVI-328 BASIC ski-jump game "Makihyppy"
 // (see ../data/makihyppy.bas for the extracted source listing).
 //
-// This first pass ports the single-jumper practice loop only:
-// approach run + takeoff timing, in-flight balance, landing/crash
-// detection, distance calculation, and the 5-judge style scoring.
-// The full tournament/menu flow (lines 680-1210 in the original)
-// has not been ported yet.
+// The port includes the original menu, practice loop, competition rounds,
+// approach/takeoff timing, in-flight balance, landing/crash detection,
+// distance calculation, 5-judge scoring, results screens, and mobile input.
+// Competition can use the original hot-seat human turns plus optional AI
+// opponents, which is an extension rather than an original BASIC feature.
 //
 // Comments reference the original BASIC line numbers so this file
 // can be cross-checked against data/makihyppy.bas.
@@ -55,7 +55,6 @@ const TRANSLATIONS = {
     differencesNote: "Differences from the original: competitors can be toggled between human control and AI opponents (not in the original, which only supported humans taking turns on shared controls); AI difficulty and results vary between games; jump distances are saved to a local Hall of Fame; the interface is localized to your browser's language; and pressing L on the start menu shows a closing screen instead of ending the program, since a web page cannot do that.",
     differencesSummary: "What's different from the original",
     credit: "Original game by Anssi Pulkkinen, published in Mikrobitti 1/1985.",
-    gameControls: "Game controls", raiseSkis: "Raise skis", lowerSkis: "Lower skis", jump: "Jump",
     bestDistance: "Best distance", skiPitch: "Ski pitch", stance: "Stance", gameMode: "Game mode",
     practice: "Practice", competition: "Competition", competitors: "Competitors", rounds: "Rounds",
     startCompetition: "Start competition", competitionStandings: "Competition standings", rank: "Rank",
@@ -96,7 +95,6 @@ const TRANSLATIONS = {
     differencesNote: "Erot alkuperäiseen: kilpailijat voi vaihtaa ihmis- tai tekoäly-ohjattaviksi (tekoälyvastustajia ei ollut alkuperäisessä, jossa kaikki pelasivat vuorotellen samoilla ohjaimilla); tekoälyn taso ja tulokset vaihtelevat peleittäin; hyppyjen pituudet tallentuvat paikalliseen kunniatauluun; käyttöliittymä on lokalisoitu selaimesi kielen mukaan; ja L-näppäimen painaminen aloitusvalikossa näyttää sulkeutumisruudun ohjelman lopettamisen sijaan, koska verkkosivu ei voi tehdä sitä.",
     differencesSummary: "Mitä on erilaista alkuperäiseen verrattuna",
     credit: "Alkuperäinen peli: Anssi Pulkkinen, Mikrobitti 1/1985.",
-    gameControls: "Pelin ohjaimet", raiseSkis: "Nosta sukset", lowerSkis: "Laske sukset", jump: "Hyppää",
     bestDistance: "Paras pituus", skiPitch: "Suksien kulma", stance: "Asento", gameMode: "Pelitila",
     practice: "Harjoitus", competition: "Kilpailu", competitors: "Kilpailijoita", rounds: "Kierroksia",
     startCompetition: "Aloita kilpailu", competitionStandings: "Kilpailun tulokset", rank: "Sija",
@@ -151,14 +149,61 @@ function translatePage() {
 translatePage();
 
 const HALL_OF_FAME_SIZE = 5;
+const HALL_OF_FAME_MAX_BYTES = 64 * 1024;
+const HALL_OF_FAME_FORMAT = 1;
 const HALL_OF_FAME_KEYS = {
   practice: "makihyppy.hall-of-fame.practice",
   competition: "makihyppy.hall-of-fame.competition",
 };
 
+function hallOfFameChecksum(value) {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+function encodeHallOfFame(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary);
+}
+
+function decodeHallOfFame(value) {
+  const binary = atob(value);
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function serializeHallOfFame(entries) {
+  const payload = JSON.stringify(entries);
+  return JSON.stringify({
+    format: HALL_OF_FAME_FORMAT,
+    data: encodeHallOfFame(payload),
+    checksum: hallOfFameChecksum(payload),
+  });
+}
+
+function parseHallOfFame(serialized) {
+  const stored = JSON.parse(serialized);
+  if (Array.isArray(stored)) return stored;
+  if (stored?.format !== HALL_OF_FAME_FORMAT || typeof stored.data !== "string" || typeof stored.checksum !== "string") {
+    return [];
+  }
+  const payload = decodeHallOfFame(stored.data);
+  if (hallOfFameChecksum(payload) !== stored.checksum) return [];
+  const entries = JSON.parse(payload);
+  return Array.isArray(entries) ? entries : [];
+}
+
 function loadHallOfFame(mode) {
   try {
-    const entries = JSON.parse(localStorage.getItem(HALL_OF_FAME_KEYS[mode]) ?? "[]");
+    const serialized = localStorage.getItem(HALL_OF_FAME_KEYS[mode]) ?? "[]";
+    if (serialized.length > HALL_OF_FAME_MAX_BYTES) return [];
+    const entries = parseHallOfFame(serialized);
     if (!Array.isArray(entries)) return [];
     return entries
       .filter((entry) => typeof entry?.name === "string" && Number.isFinite(entry.distance))
@@ -202,7 +247,7 @@ function recordHallOfFame(mode, name, distance) {
     .slice(0, HALL_OF_FAME_SIZE);
   hallOfFame[mode] = entries;
   try {
-    localStorage.setItem(HALL_OF_FAME_KEYS[mode], JSON.stringify(entries));
+    localStorage.setItem(HALL_OF_FAME_KEYS[mode], serializeHallOfFame(entries));
   } catch {
     // Keep the in-memory list usable when browser storage is unavailable.
   }
@@ -299,7 +344,8 @@ function clampIndex(v, lo, hi) {
 }
 
 // ---------------------------------------------------------------------------
-// Game state (practice mode, mirrors lines 810-820 + the GOSUB 20 jump).
+// Game state (menu, practice, and competition modes; the jump loop mirrors
+// lines 810-820 plus the original GOSUB 20 jump).
 // ---------------------------------------------------------------------------
 
 const STEP_MS = 26; // pace of one simulated BASIC "frame" (x-step)
