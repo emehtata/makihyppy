@@ -1,6 +1,6 @@
-# Makihyppy for Spectravideo
+# Makihyppy for Spectravideo, browser and ZEN
 
-A small preservation and browser-port workspace for **Makihyppy**, a Finnish ski-jump game recovered from a Spectravideo SVI-328 cassette image.
+A preservation workspace and collection of ports for **Makihyppy**, a Finnish ski-jump game recovered from a Spectravideo SVI-328 cassette image.
 
 ## Contents
 
@@ -34,23 +34,53 @@ The browser game controls are:
 
 ## Creative ZEN X-Fi2
 
-The Zen port has practice and a simplified competition against computer
-jumpers. Tap **Jump** to start and take off, then **Raise** or **Lower** to
-adjust stance; land in stance 1 or 2. Press the player's Home button to exit.
-Hold Raise or Lower to keep changing stance, and press Jump at the ramp edge.
-The clean runout also uses Raise and Lower, and holding Jump lifts the skier.
-Competition uses one human player, configurable AI opponents and rounds; name
-entry and persistent hall-of-fame records are not included.
-The simulation follows the browser's animation phases, but runs once per render
-loop: the player's frame timing and touch behavior still need hardware calibration.
+The touchscreen port runs on the Creative ZEN X-Fi2's stock firmware. It
+includes practice and a simplified competition against computer jumpers. The
+competition setup supports 1–8 opponents and 1–6 rounds; name entry and a
+persistent hall of fame are not included.
 
-With Python 3 and a little-endian 64-bit Lua 5.1 compiler (`luac5.1`), run
-`python3 zen/build.py` and copy `zen/dist/Makihyppy` into the player's
-`Applications` directory. Set `LUAC51` if the compiler is not on `PATH`.
-The port uses APIs inferred from the player's bundled applications.
-Run its game and simulated-device tests with `python3 zen/run_tests.py`
-(requires `lua5.1`; set `LUA51` if necessary). If Node.js is available, this
-also compares game-state traces against the browser implementation.
+### Build and install
+
+From the repository root, build with Python 3 and a little-endian 64-bit Lua 5.1
+compiler (`luac5.1`):
+
+```sh
+python3 zen/build.py
+```
+
+Set `LUAC51` to the compiler path if it is not on `PATH`. The build reads the
+sprite data from `web/game.js` and produces the player-compatible bytecode,
+icon and license in `zen/dist/Makihyppy/`.
+
+Connect the player over USB, copy the **entire** `Makihyppy` folder into its
+`Applications` folder, then safely eject and disconnect it. Launch Makihyppy
+from the player's Applications menu.
+
+### Controls
+
+- Tap **Practice** or **Compete** on the menu. In competition setup, use the
+  outer buttons to change opponents and rounds, then tap **Start**.
+- Tap **Jump** to start the approach, then tap it again near the ramp edge.
+- Hold **Raise** or **Lower** to adjust the flight stance; land in stance 1 or 2.
+- During a clean runout, use **Raise** and **Lower** to change pose or hold
+  **Jump** to lift the skier.
+- Press the player's **Home** button to exit.
+
+### Testing and limitations
+
+```sh
+python3 zen/run_tests.py
+```
+
+Tests require a compatible 64-bit `lua5.1` interpreter; set `LUA51` to its path
+if needed. When Node.js is available, the tests also compare game-state traces
+with the browser implementation. The simulated-device tests use mocked APIs,
+not a ZEN emulator.
+
+The port uses APIs inferred from the player's bundled applications. Its
+animation phases follow the browser version, but the simulation advances once
+per render loop: frame timing and touch behavior still need hardware
+calibration.
 
 ## Theoretical maximum jump distance
 
@@ -132,6 +162,6 @@ The Service is type `LoadBalancer` on port `8877`, ready to be reached by an ext
 
 ## License and Attribution
 
-The Python extractor, browser port, container configuration, and Kubernetes manifests are licensed under the [MIT License](LICENSE).
+The Python extractor, browser and ZEN port code, container configuration, and Kubernetes manifests are licensed under the [MIT License](LICENSE).
 
-The cassette images in `data/` are preserved source artifacts and are not relicensed by this repository. Makihyppy was developed by Anssi Pulkkinen and published in Mikrobitti issue 1/1985. The extracted BASIC listing retains its original author credit.
+The cassette images in `data/` and original game assets are preserved source material and are not relicensed by this repository. Makihyppy was developed by Anssi Pulkkinen and published in Mikrobitti issue 1/1985. The extracted BASIC listing retains its original author credit.
