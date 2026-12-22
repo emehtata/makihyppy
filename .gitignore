@@ -24,3 +24,6 @@ htmlcov/
 node_modules/
 playwright-report/
 test-results/
+
+# Built ZEN application
+zen/dist/

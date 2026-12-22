@@ -7,6 +7,7 @@ A small preservation and browser-port workspace for **Makihyppy**, a Finnish ski
 - `data/` contains preserved cassette images and archive metadata.
 - `extract_svi_basic.py` extracts tokenized SVI/MSX BASIC from `.cas` images.
 - `web/` is a dependency-free HTML5 Canvas browser port with practice and competition modes.
+- `zen/` is a touchscreen port for the Creative ZEN X-Fi2.
 - `k8s/` contains a Kubernetes Deployment and `LoadBalancer` Service.
 
 ## Extract BASIC
@@ -30,6 +31,26 @@ The browser game controls are:
 
 - `Space`: begin the approach and take off near the end of the ramp.
 - `A` / `D`: adjust ski angle during flight.
+
+## Creative ZEN X-Fi2
+
+The Zen port has practice and a simplified competition against computer
+jumpers. Tap **Jump** to start and take off, then **Raise** or **Lower** to
+adjust stance; land in stance 1 or 2. Press the player's Home button to exit.
+Hold Raise or Lower to keep changing stance, and press Jump at the ramp edge.
+The clean runout also uses Raise and Lower, and holding Jump lifts the skier.
+Competition uses one human player, configurable AI opponents and rounds; name
+entry and persistent hall-of-fame records are not included.
+The simulation follows the browser's animation phases, but runs once per render
+loop: the player's frame timing and touch behavior still need hardware calibration.
+
+With Python 3 and a little-endian 64-bit Lua 5.1 compiler (`luac5.1`), run
+`python3 zen/build.py` and copy `zen/dist/Makihyppy` into the player's
+`Applications` directory. Set `LUAC51` if the compiler is not on `PATH`.
+The port uses APIs inferred from the player's bundled applications.
+Run its game and simulated-device tests with `python3 zen/run_tests.py`
+(requires `lua5.1`; set `LUA51` if necessary). If Node.js is available, this
+also compares game-state traces against the browser implementation.
 
 ## Theoretical maximum jump distance
 
